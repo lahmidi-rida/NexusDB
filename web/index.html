@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexusDB · Cluster console</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div class="wrap brand"><svg width="36" height="36" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 30V10L34 30V10"/><g fill="#151923"><circle cx="6" cy="30" r="4"/><circle cx="6" cy="10" r="4"/><circle cx="34" cy="30" r="4"/><circle cx="34" cy="10" r="4"/></g></svg>NexusDB <span> / &nbsp; Cluster console</span><small id="pulse">Connecting</small></div></header>
+<main class="wrap">
+<div class="heading"><div><label>LOCAL CLUSTER &nbsp; / &nbsp; RAFT</label><h1>Replica overview</h1></div><button id="fail">Stop current leader ↗</button></div>
+<div id="overview">Waiting for replicas…</div><div id="nodes"></div>
+<section><h2>Replication links</h2><div id="links" class="line"></div><p>Isolation blocks Raft traffic while keeping the node observable. Heal to resume replication.</p>
+<details><summary>Committed key snapshot · first 50 entries</summary><pre id="snapshot" style="overflow:auto"></pre></details></section><br>
+<div class="grid">
+<section><h2>Key explorer</h2><form id="command"><div class="tabs">
+<button type="button" class="chosen" data-op="put">PUT</button><button type="button" data-op="get">GET</button><button type="button" data-op="del">DELETE</button></div>
+<label for="key">KEY</label><input id="key" value="course" required maxlength="64">
+<div id="valuebox"><label for="value">VALUE</label><input id="value" value="distributed systems" maxlength="256"></div>
+<button class="primary" id="send">Write to cluster →</button></form>
+<output id="reply">Write a key, stop the leader, then read it back.</output></section>
+<section><div class="line"><h2>Replication log</h2><select id="source" aria-label="Inspect replica"><option value="auto">Follow leader</option><option value="0">Node 01</option><option value="1">Node 02</option><option value="2">Node 03</option></select></div>
+<p id="hint">Latest nine entries</p>
+<div class="scroll"><table><thead><tr><th>Index</th><th>Term</th><th>Op</th><th>Key / value</th><th>State</th></tr></thead><tbody id="entries"></tbody></table></div></section>
+</div>
+<section><div class="line"><h2>Session events</h2><button id="export">Export JSON ↓</button></div><div id="events"></div></section>
+<footer>Local experiment · 2 of 3 votes required · Status sampled every 750 ms · Values are stored in SQLite</footer>
+</main><script src="/app.js"></script></body></html>
