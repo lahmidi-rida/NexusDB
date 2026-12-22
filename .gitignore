@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+data/
+*.db*
+.env
+previews/
+trial.json

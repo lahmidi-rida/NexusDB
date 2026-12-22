@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>NexusDB • local report</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0d1320;
+      color: #e9eef9;
+      font: 15px system-ui;
+      margin: 0;
+    }
+    main {
+      max-width: 1150px;
+      margin: auto;
+      padding: 4vw;
+    }
+    header,
+    nav,
+    footer,
+    #key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    small,
+    th,
+    label {
+      color: #a1b0c6;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+    h1 {
+      font-size: clamp(34px, 6vw, 55px);
+      letter-spacing: -0.05em;
+      margin: 10px 0;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    section,
+    article {
+      background: #151e2e;
+      border: 1px solid #273448;
+      border-radius: 14px;
+      padding: 18px;
+      min-width: 0;
+    }
+    section {
+      margin: 20px 0;
+    }
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: 32px;
+    }
+    b {
+      display: block;
+      font-size: 24px;
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+    button,
+    input {
+      color: inherit;
+      background: #101827;
+      border: 1px solid #384864;
+      border-radius: 7px;
+      padding: 10px;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.35;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font: 13px monospace;
+    }
+    td,
+    th {
+      padding: 13px 9px;
+      border-bottom: 1px solid #29354a;
+    }
+    tr:hover {
+      background: #202c40;
+    }
+    footer {
+      margin-top: 20px;
+    }
+    canvas {
+      width: 100%;
+      height: 245px;
+      touch-action: pan-y;
+    }
+    #key {
+      justify-content: start;
+    }
+    #readout {
+      font: 13px monospace;
+      color: #90e5da;
+      min-height: 20px;
+      margin-top: 8px;
+    }
+    #wrap {
+      overflow: auto;
+    }
+    #note {
+      color: #b6c3d7;
+      line-height: 1.6;
+    }
+  </style>
+  <main>
+    <header>
+      <small>PORTFOLIO &nbsp; / &nbsp; 04</small
+      ><small>● &nbsp; OFFLINE REPORT</small>
+    </header>
+    <h1>NexusDB</h1>
+    <div id="note">Watch three local replicas commit writes through an outage and replay the log after restart.</div>
+    <div id="cards"></div>
+    <section>
+      <div id="key"></div>
+      <canvas></canvas>
+      <div id="readout"></div>
+    </section>
+    <section>
+      <nav>
+        <h2>Run details</h2>
+        <input
+          id="filter"
+          placeholder="Filter rows…"
+          aria-label="Filter rows"
+        /><button id="save">Export CSV ↓</button>
+      </nav>
+      <div id="wrap">
+        <table>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <footer>
+        <button id="prev">← Previous</button><small id="count"></small
+        ><button id="next">Next →</button>
+      </footer>
+    </section>
+  </main>
+  <script>
+    const [metrics, series, columns, rows] = REPORT_DATA;
+    const $ = (s) => document.querySelector(s);
+    function add(parent, tag, text = "") {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      parent.append(el);
+      return el;
+    }
+    for (const [name, value] of Object.entries(metrics)) {
+      const card = add($("#cards"), "article");
+      add(card, "small", name);
+      add(card, "b", value);
+    }
+    const colors = ["#5de2cf", "#ffb86a", "#aa9ffe"],
+      cv = $("canvas"),
+      ctx = cv.getContext("2d");
+    const lines = Object.entries(series),
+      n = lines[0][1].length;
+    lines.forEach(
+      ([label], i) =>
+        (add($("#key"), "span", "● " + label).style.color = colors[i]),
+    );
+    function draw(index) {
+      const w = cv.clientWidth,
+        h = 245,
+        d = devicePixelRatio;
+      cv.width = w * d;
+      cv.height = h * d;
+      ctx.scale(d, d);
+      if (!n) {
+        $("#readout").textContent = "No matches";
+        return;
+      }
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const [, a] of lines)
+        for (const y of a) {
+          lo = Math.min(lo, y);
+          hi = Math.max(hi, y);
+        }
+      if (hi === lo) {
+        lo--;
+        hi++;
+      }
+      const x = (i) => 60 + (i * (w - 72)) / Math.max(1, n - 1);
+      ctx.fillStyle = "#9badc6";
+      ctx.font = "11px monospace";
+      for (let i = 0; i < 5; i++) {
+        const y = 20 + i * 50;
+        ctx.strokeStyle = "#29354a";
+        ctx.beginPath();
+        ctx.moveTo(58, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+        ctx.fillText(
+          Number((hi - ((hi - lo) * i) / 4).toPrecision(5)),
+          0,
+          y + 4,
+        );
+      }
+      lines.forEach(([, a], j) => {
+        ctx.strokeStyle = colors[j];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        a.forEach((v, i) =>
+          ctx.lineTo(x(i), 220 - (200 * (v - lo)) / (hi - lo)),
+        );
+        ctx.stroke();
+        ctx.fillStyle = colors[j];
+        ctx.beginPath();
+        ctx.arc(x(index), 220 - (200 * (a[index] - lo)) / (hi - lo), 4, 0, 7);
+        ctx.fill();
+      });
+      $("#readout").textContent =
+        "#" +
+        (index + 1) +
+        "  " +
+        lines
+          .map(([k, a]) => k + " " + Number(a[index].toFixed(4)))
+          .join("  /  ");
+    }
+    cv.onpointermove = (e) =>
+      draw(
+        Math.max(
+          0,
+          Math.min(
+            n - 1,
+            Math.round(((e.offsetX - 60) * (n - 1)) / (cv.clientWidth - 72)),
+          ),
+        ),
+      );
+    window.onresize = () => draw(n - 1);
+    draw(n - 1);
+    let page = 0,
+      filtered = rows;
+    const head = add($("thead"), "tr");
+    columns.forEach((c) => add(head, "th", c));
+    function render() {
+      $("tbody").replaceChildren();
+      for (const row of filtered.slice(page * 12, page * 12 + 12)) {
+        const tr = add($("tbody"), "tr");
+        row.forEach((v) => add(tr, "td", v ?? "—"));
+      }
+      $("#count").textContent =
+        filtered.length +
+        " rows  /  Page " +
+        (page + 1) +
+        " of " +
+        Math.max(1, Math.ceil(filtered.length / 12));
+      $("#prev").disabled = !page;
+      $("#next").disabled = (page + 1) * 12 >= filtered.length;
+    }
+    $("#filter").oninput = (e) => {
+      page = 0;
+      filtered = rows.filter((r) =>
+        r.join(" ").toLowerCase().includes(e.target.value.toLowerCase()),
+      );
+      render();
+    };
+    $("#prev").onclick = () => {
+      page--;
+      render();
+    };
+    $("#next").onclick = () => {
+      page++;
+      render();
+    };
+    $("#save").onclick = () => {
+      const quote = (v) =>
+        '"' +
+        (typeof v === "string" && /^[\s=+@-]/.test(v) ? "'" : "") +
+        String(v ?? "").replaceAll('"', '""') +
+        '"';
+      const a = document.createElement("a");
+      a.download = "NexusDB.csv";
+      a.href = URL.createObjectURL(
+        new Blob(
+          [
+            [columns, ...filtered]
+              .map((r) => r.map(quote).join(","))
+              .join("\r\n"),
+          ],
+          { type: "text/csv" },
+        ),
+      );
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+    render();
+  </script>
+</html>
